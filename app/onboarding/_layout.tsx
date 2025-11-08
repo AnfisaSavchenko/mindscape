@@ -9,7 +9,6 @@ export default function OnboardingLayout() {
         animation: "fade",
       }}
     >
-      <Stack.Screen name="splash" />
       <Stack.Screen name="name-input" />
       <Stack.Screen name="goal-selection" />
       <Stack.Screen name="motivational-intro" />

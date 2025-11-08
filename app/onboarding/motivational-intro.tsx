@@ -32,8 +32,8 @@ export default function MotivationalIntroScreen() {
   }, [fadeAnim, slideAnim]);
 
   const handleContinue = () => {
-    // Navigate to main app - placeholder for now
-    router.replace("/chat-placeholder");
+    // Navigate to main app with tabs
+    router.replace("/(tabs)/journal");
   };
 
   const handlePressIn = () => {

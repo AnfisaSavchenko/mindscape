@@ -6,11 +6,14 @@ export default function RootLayout() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: "#1E1E1E" },
+        animation: "fade",
       }}
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="onboarding" />
-      <Stack.Screen name="chat-placeholder" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="success" />
+      <Stack.Screen name="entry-detail" />
     </Stack>
   );
 }
