@@ -26,12 +26,21 @@ interface AnalysisData {
   patterns: string;
 }
 
+type TimePeriod = "7days" | "30days" | "all";
+
+interface ReportData {
+  topEmotions: { emotion: string; emoji: string }[];
+  peopleMentioned: string[];
+  insightfulQuotes: string[];
+}
+
 export default function InsightsScreen() {
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showWeeklyReport, setShowWeeklyReport] = useState(false);
-  const [weeklyReport, setWeeklyReport] = useState("");
+  const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [selectedTimePeriod, setSelectedTimePeriod] = useState<TimePeriod>("7days");
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -180,52 +189,99 @@ You frequently reflect on family relationships and work-life balance. Positive m
     }
   };
 
-  const generateWeeklyReport = async () => {
+  const getFilteredEntries = (entriesArray: any[], period: TimePeriod) => {
+    if (period === "all") {
+      return entriesArray;
+    }
+
+    const daysBack = period === "7days" ? 7 : 30;
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - daysBack);
+
+    return entriesArray.filter((entry: any) => {
+      return new Date(entry.timestamp) >= cutoffDate;
+    });
+  };
+
+  const generateTherapistReport = async () => {
     setIsGeneratingReport(true);
     try {
       const entries = await AsyncStorage.getItem("journalEntries");
       if (!entries) {
-        setWeeklyReport("No entries available for report generation.");
+        setReportData({
+          topEmotions: [],
+          peopleMentioned: [],
+          insightfulQuotes: [],
+        });
         setShowWeeklyReport(true);
+        setIsGeneratingReport(false);
         return;
       }
 
       const entriesArray = JSON.parse(entries);
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      const filteredEntries = getFilteredEntries(entriesArray, selectedTimePeriod);
 
-      const recentEntries = entriesArray.filter((entry: any) => {
-        return new Date(entry.timestamp) >= sevenDaysAgo;
-      });
-
-      if (recentEntries.length === 0) {
-        setWeeklyReport("No entries from the past 7 days. Keep journaling!");
+      if (filteredEntries.length === 0) {
+        setReportData({
+          topEmotions: [],
+          peopleMentioned: [],
+          insightfulQuotes: [],
+        });
         setShowWeeklyReport(true);
+        setIsGeneratingReport(false);
         return;
       }
 
-      const weekText = recentEntries.map((entry: any) => entry.fullText).join("\n\n");
+      const journalText = filteredEntries.map((entry: any) => entry.fullText).join("\n\n");
 
-      const prompt = `Create a detailed weekly psychological report based on these journal entries from the past 7 days.
+      const prompt = `You are an expert Gestalt therapist analyzing journal entries. Your task is to provide deep, personal insights that promote self-awareness.
 
 Journal entries:
-${weekText}
+${journalText}
 
-Please create a comprehensive report with these sections:
+Generate a structured report in the following EXACT format:
 
-EXECUTIVE SUMMARY:
-[2-3 sentences summarizing overall emotional state]
+TOP_EMOTIONS:
+- [Emotion1] [emoji]
+- [Emotion2] [emoji]
+- [Emotion3] [emoji]
+- [Emotion4] [emoji]
+- [Emotion5] [emoji]
 
-MOOD PATTERN ANALYSIS:
-[Detailed analysis of emotional trends and triggers]
+PEOPLE_MENTIONED:
+- [Name1]
+- [Name2]
+- [Name3]
 
-POSITIVE COPING STRATEGIES:
-[Identify and reinforce healthy patterns observed]
+INSIGHTFUL_QUOTES:
+- "[Direct quote from journal that captures a key feeling or moment]"
+- "[Another meaningful quote]"
+- "[A third impactful quote]"
 
-RECOMMENDATIONS FOR UPCOMING WEEK:
-[Actionable suggestions for continued well-being]
+Requirements:
+- Each emotion MUST be followed by a relevant emoji (e.g., "Joy 😊", "Anxiety 😰", "Hope 🌟")
+- Identify actual people mentioned by name in the entries
+- Pull direct, word-for-word quotes from the journal that are insightful or emotionally significant
+- Keep quotes concise (1-2 sentences max)
+- Focus on self-awareness and patterns
 
-Keep the tone professional yet warm and supportive.`;
+Example format:
+TOP_EMOTIONS:
+- Joy 😊
+- Anxiety 😰
+- Gratitude 🙏
+- Frustration 😤
+- Hope 🌟
+
+PEOPLE_MENTIONED:
+- Sarah
+- Mom
+- Jake
+
+INSIGHTFUL_QUOTES:
+- "I realized I've been avoiding difficult conversations because I fear conflict."
+- "Today I felt truly present with my family for the first time in weeks."
+- "My stress always peaks when I compare myself to others on social media."`;
 
       const response = await fetch(`${NEWELL_API_URL}/v1/generate/text`, {
         method: "POST",
@@ -242,15 +298,80 @@ Keep the tone professional yet warm and supportive.`;
         throw new Error(`API error: ${response.status}`);
       }
 
-      const report = await response.text();
-      setWeeklyReport(report);
+      const result = await response.text();
+      const parsedReport = parseTherapistReport(result);
+      setReportData(parsedReport);
       setShowWeeklyReport(true);
     } catch (error) {
-      console.error("Error generating weekly report:", error);
-      setWeeklyReport("Unable to generate report. Please try again later.");
+      console.error("Error generating report:", error);
+      setReportData({
+        topEmotions: [{ emotion: "Unable to generate", emoji: "❓" }],
+        peopleMentioned: ["Error occurred"],
+        insightfulQuotes: ["Please try again later."],
+      });
       setShowWeeklyReport(true);
     } finally {
       setIsGeneratingReport(false);
+    }
+  };
+
+  const parseTherapistReport = (text: string): ReportData => {
+    const report: ReportData = {
+      topEmotions: [],
+      peopleMentioned: [],
+      insightfulQuotes: [],
+    };
+
+    try {
+      // Parse top emotions
+      const emotionsMatch = text.match(/TOP_EMOTIONS:([\s\S]*?)PEOPLE_MENTIONED:/);
+      if (emotionsMatch) {
+        const emotionLines = emotionsMatch[1].trim().split("\n");
+        emotionLines.forEach((line) => {
+          const match = line.match(/- (.+)/);
+          if (match) {
+            const emotionText = match[1].trim();
+            // Split on last space to separate emoji from emotion name
+            const parts = emotionText.split(" ");
+            if (parts.length >= 2) {
+              const emoji = parts[parts.length - 1];
+              const emotion = parts.slice(0, -1).join(" ");
+              report.topEmotions.push({ emotion, emoji });
+            } else {
+              report.topEmotions.push({ emotion: emotionText, emoji: "💭" });
+            }
+          }
+        });
+      }
+
+      // Parse people mentioned
+      const peopleMatch = text.match(/PEOPLE_MENTIONED:([\s\S]*?)INSIGHTFUL_QUOTES:/);
+      if (peopleMatch) {
+        const peopleLines = peopleMatch[1].trim().split("\n");
+        peopleLines.forEach((line) => {
+          const match = line.match(/- (.+)/);
+          if (match) {
+            report.peopleMentioned.push(match[1].trim());
+          }
+        });
+      }
+
+      // Parse quotes
+      const quotesMatch = text.match(/INSIGHTFUL_QUOTES:([\s\S]*?)$/);
+      if (quotesMatch) {
+        const quoteLines = quotesMatch[1].trim().split("\n");
+        quoteLines.forEach((line) => {
+          const match = line.match(/- "(.+?)"/);
+          if (match) {
+            report.insightfulQuotes.push(match[1].trim());
+          }
+        });
+      }
+
+      return report;
+    } catch (error) {
+      console.error("Error parsing report:", error);
+      return report;
     }
   };
 
@@ -288,20 +409,80 @@ Keep the tone professional yet warm and supportive.`;
                 <Text style={styles.patternsText}>{analysisData.patterns}</Text>
               </View>
 
-              <TouchableOpacity
-                style={styles.reportButton}
-                onPress={generateWeeklyReport}
-                disabled={isGeneratingReport}
-              >
-                {isGeneratingReport ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
-                    <Text style={styles.reportButtonText}>Generate Weekly Report</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              <View style={styles.reportSection}>
+                <Text style={styles.reportSectionTitle}>Generate Therapist Report</Text>
+                <Text style={styles.reportSectionSubtitle}>
+                  Select a time period for your personalized insights
+                </Text>
+
+                <View style={styles.timePeriodContainer}>
+                  <TouchableOpacity
+                    style={[
+                      styles.timePeriodButton,
+                      selectedTimePeriod === "7days" && styles.timePeriodButtonActive,
+                    ]}
+                    onPress={() => setSelectedTimePeriod("7days")}
+                  >
+                    <Text
+                      style={[
+                        styles.timePeriodText,
+                        selectedTimePeriod === "7days" && styles.timePeriodTextActive,
+                      ]}
+                    >
+                      Last 7 Days
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.timePeriodButton,
+                      selectedTimePeriod === "30days" && styles.timePeriodButtonActive,
+                    ]}
+                    onPress={() => setSelectedTimePeriod("30days")}
+                  >
+                    <Text
+                      style={[
+                        styles.timePeriodText,
+                        selectedTimePeriod === "30days" && styles.timePeriodTextActive,
+                      ]}
+                    >
+                      Last 30 Days
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.timePeriodButton,
+                      selectedTimePeriod === "all" && styles.timePeriodButtonActive,
+                    ]}
+                    onPress={() => setSelectedTimePeriod("all")}
+                  >
+                    <Text
+                      style={[
+                        styles.timePeriodText,
+                        selectedTimePeriod === "all" && styles.timePeriodTextActive,
+                      ]}
+                    >
+                      All Time
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.reportButton}
+                  onPress={generateTherapistReport}
+                  disabled={isGeneratingReport}
+                >
+                  {isGeneratingReport ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
+                      <Text style={styles.reportButtonText}>Generate Report</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
             </>
           ) : (
             <View style={styles.emptyState}>
@@ -321,13 +502,82 @@ Keep the tone professional yet warm and supportive.`;
       >
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Weekly Report</Text>
+            <Text style={styles.modalTitle}>Therapist Report</Text>
             <TouchableOpacity onPress={() => setShowWeeklyReport(false)}>
               <Ionicons name="close" size={28} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-          <ScrollView style={styles.modalContent}>
-            <Text style={styles.reportText}>{weeklyReport}</Text>
+          <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalScrollContent}>
+            {reportData ? (
+              <>
+                {/* Top Emotions Section */}
+                <View style={styles.reportSectionCard}>
+                  <View style={styles.reportCardHeader}>
+                    <Ionicons name="heart" size={24} color="#FF6B9D" />
+                    <Text style={styles.reportCardTitle}>Top Emotions</Text>
+                  </View>
+                  {reportData.topEmotions.length > 0 ? (
+                    <View style={styles.emotionsGrid}>
+                      {reportData.topEmotions.map((item, index) => (
+                        <View key={index} style={styles.emotionItem}>
+                          <Text style={styles.emotionEmoji}>{item.emoji}</Text>
+                          <Text style={styles.emotionName}>{item.emotion}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.emptyReportText}>No emotions identified</Text>
+                  )}
+                </View>
+
+                {/* People Mentioned Section */}
+                <View style={styles.reportSectionCard}>
+                  <View style={styles.reportCardHeader}>
+                    <Ionicons name="people" size={24} color="#4A9EFF" />
+                    <Text style={styles.reportCardTitle}>People Mentioned</Text>
+                  </View>
+                  {reportData.peopleMentioned.length > 0 ? (
+                    <View style={styles.peopleList}>
+                      {reportData.peopleMentioned.map((person, index) => (
+                        <View key={index} style={styles.personItem}>
+                          <Ionicons name="person-circle-outline" size={20} color="#4A9EFF" />
+                          <Text style={styles.personName}>{person}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.emptyReportText}>No people mentioned</Text>
+                  )}
+                </View>
+
+                {/* Insightful Quotes Section */}
+                <View style={styles.reportSectionCard}>
+                  <View style={styles.reportCardHeader}>
+                    <Ionicons name="chatbox-ellipses" size={24} color="#FFD700" />
+                    <Text style={styles.reportCardTitle}>Insightful Quotes</Text>
+                  </View>
+                  {reportData.insightfulQuotes.length > 0 ? (
+                    <View style={styles.quotesList}>
+                      {reportData.insightfulQuotes.map((quote, index) => (
+                        <View key={index} style={styles.quoteItem}>
+                          <Ionicons
+                            name="chatbubble-ellipses-outline"
+                            size={20}
+                            color="#FFD700"
+                            style={styles.quoteIcon}
+                          />
+                          <Text style={styles.quoteText}>{quote}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.emptyReportText}>No quotes extracted</Text>
+                  )}
+                </View>
+              </>
+            ) : (
+              <Text style={styles.emptyReportText}>No report data available</Text>
+            )}
           </ScrollView>
         </View>
       </Modal>
@@ -487,6 +737,47 @@ const styles = StyleSheet.create({
     color: "#B0B0B0",
     lineHeight: 24,
   },
+  reportSection: {
+    marginTop: 32,
+  },
+  reportSectionTitle: {
+    fontSize: 20,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    marginBottom: 8,
+  },
+  reportSectionSubtitle: {
+    fontSize: 14,
+    color: "#B0B0B0",
+    marginBottom: 16,
+  },
+  timePeriodContainer: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 20,
+  },
+  timePeriodButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: "#2A2A2A",
+    borderWidth: 2,
+    borderColor: "#2A2A2A",
+    alignItems: "center",
+  },
+  timePeriodButtonActive: {
+    backgroundColor: "rgba(74, 158, 255, 0.15)",
+    borderColor: "#4A9EFF",
+  },
+  timePeriodText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#B0B0B0",
+  },
+  timePeriodTextActive: {
+    color: "#4A9EFF",
+  },
   reportButton: {
     flexDirection: "row",
     backgroundColor: "#4A9EFF",
@@ -495,7 +786,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 24,
   },
   reportButtonText: {
     fontSize: 16,
@@ -553,7 +843,93 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     flex: 1,
+  },
+  modalScrollContent: {
     padding: 20,
+  },
+  reportSectionCard: {
+    backgroundColor: "#2A2A2A",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+  },
+  reportCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  reportCardTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginLeft: 12,
+  },
+  emotionsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  emotionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1E1E1E",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    minWidth: "45%",
+  },
+  emotionEmoji: {
+    fontSize: 24,
+    marginRight: 10,
+  },
+  emotionName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  peopleList: {
+    gap: 12,
+  },
+  personItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1E1E1E",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  personName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    marginLeft: 12,
+  },
+  quotesList: {
+    gap: 16,
+  },
+  quoteItem: {
+    flexDirection: "row",
+    backgroundColor: "#1E1E1E",
+    padding: 16,
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: "#FFD700",
+  },
+  quoteIcon: {
+    marginRight: 12,
+    marginTop: 2,
+  },
+  quoteText: {
+    flex: 1,
+    fontSize: 15,
+    color: "#E0E0E0",
+    lineHeight: 22,
+    fontStyle: "italic",
+  },
+  emptyReportText: {
+    fontSize: 14,
+    color: "#666666",
+    fontStyle: "italic",
   },
   reportText: {
     fontSize: 16,

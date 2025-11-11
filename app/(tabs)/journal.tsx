@@ -216,6 +216,31 @@ Provide a warm, supportive concluding remark that acknowledges their sharing and
     }
   };
 
+  const handleFinishEntry = async () => {
+    if (messages.length <= 1) {
+      // Only initial message, nothing to save
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // Generate a final closing message if user hasn't typed anything
+      const finalMessages = [...messages];
+
+      // Save the entire conversation
+      await saveJournalEntry(finalMessages);
+
+      // Navigate to success screen
+      setTimeout(() => {
+        router.push("/success");
+      }, 500);
+    } catch (error) {
+      console.error("Error finishing entry:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -228,6 +253,16 @@ Provide a warm, supportive concluding remark that acknowledges their sharing and
             <Ionicons name="flower" size={32} color="#4A9EFF" />
           </View>
           <Text style={styles.headerTitle}>Journal</Text>
+          {messages.length > 1 && (
+            <TouchableOpacity
+              style={styles.finishButton}
+              onPress={handleFinishEntry}
+              disabled={isSubmitting}
+            >
+              <Ionicons name="checkmark-circle" size={24} color="#50C878" />
+              <Text style={styles.finishButtonText}>Finish</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -318,11 +353,28 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingTop: 60,
     paddingBottom: 20,
     borderBottomWidth: 1,
     borderBottomColor: "#2A2A2A",
+  },
+  finishButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(80, 200, 120, 0.15)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#50C878",
+  },
+  finishButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#50C878",
+    marginLeft: 6,
   },
   logoContainer: {
     width: 40,
