@@ -45,10 +45,12 @@ export default function InsightsScreen() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [selectedTimePeriod, setSelectedTimePeriod] = useState<TimePeriod>("7days");
+  const [selectedChartPeriod, setSelectedChartPeriod] = useState<TimePeriod>("all");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    loadAndAnalyzeEntries();
+    loadAndAnalyzeEntries("all");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -62,8 +64,9 @@ export default function InsightsScreen() {
     }
   }, [analysisData, fadeAnim]);
 
-  const loadAndAnalyzeEntries = async () => {
+  const loadAndAnalyzeEntries = async (period: TimePeriod) => {
     try {
+      setIsAnalyzing(true);
       const entries = await AsyncStorage.getItem("journalEntries");
       if (!entries) {
         setAnalysisData({
@@ -71,6 +74,7 @@ export default function InsightsScreen() {
           patterns: "Start journaling to see your emotional insights!",
         });
         setIsLoading(false);
+        setIsAnalyzing(false);
         return;
       }
 
@@ -81,11 +85,31 @@ export default function InsightsScreen() {
           patterns: "Start journaling to see your emotional insights!",
         });
         setIsLoading(false);
+        setIsAnalyzing(false);
         return;
       }
 
-      // Combine all journal text
-      const allText = entriesArray.map((entry: any) => entry.fullText).join(" ");
+      // Filter entries based on time period
+      const filteredEntries = getFilteredEntries(entriesArray, period);
+
+      if (filteredEntries.length === 0) {
+        const periodText =
+          period === "7days"
+            ? "the past 7 days"
+            : period === "30days"
+            ? "the past 30 days"
+            : "all time";
+        setAnalysisData({
+          emotions: [],
+          patterns: `No entries found for ${periodText}. Keep journaling!`,
+        });
+        setIsLoading(false);
+        setIsAnalyzing(false);
+        return;
+      }
+
+      // Combine filtered journal text
+      const allText = filteredEntries.map((entry: any) => entry.fullText).join(" ");
 
       // Analyze with AI
       const analysis = await analyzeEmotions(allText);
@@ -98,7 +122,13 @@ export default function InsightsScreen() {
       });
     } finally {
       setIsLoading(false);
+      setIsAnalyzing(false);
     }
+  };
+
+  const handleChartPeriodChange = (period: TimePeriod) => {
+    setSelectedChartPeriod(period);
+    loadAndAnalyzeEntries(period);
   };
 
   const analyzeEmotions = async (text: string): Promise<AnalysisData> => {
@@ -471,10 +501,77 @@ REFLECTIVE_QUESTIONS:
           {analysisData && analysisData.emotions.length > 0 ? (
             <>
               <Text style={styles.sectionTitle}>Your Emotional Landscape</Text>
+
+              {/* Time Period Selector for Chart */}
+              <View style={styles.chartPeriodContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.chartPeriodButton,
+                    selectedChartPeriod === "7days" && styles.chartPeriodButtonActive,
+                  ]}
+                  onPress={() => handleChartPeriodChange("7days")}
+                  disabled={isAnalyzing}
+                >
+                  <Text
+                    style={[
+                      styles.chartPeriodText,
+                      selectedChartPeriod === "7days" && styles.chartPeriodTextActive,
+                    ]}
+                  >
+                    Last 7 Days
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.chartPeriodButton,
+                    selectedChartPeriod === "30days" && styles.chartPeriodButtonActive,
+                  ]}
+                  onPress={() => handleChartPeriodChange("30days")}
+                  disabled={isAnalyzing}
+                >
+                  <Text
+                    style={[
+                      styles.chartPeriodText,
+                      selectedChartPeriod === "30days" && styles.chartPeriodTextActive,
+                    ]}
+                  >
+                    Last 30 Days
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.chartPeriodButton,
+                    selectedChartPeriod === "all" && styles.chartPeriodButtonActive,
+                  ]}
+                  onPress={() => handleChartPeriodChange("all")}
+                  disabled={isAnalyzing}
+                >
+                  <Text
+                    style={[
+                      styles.chartPeriodText,
+                      selectedChartPeriod === "all" && styles.chartPeriodTextActive,
+                    ]}
+                  >
+                    All Time
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               <View style={styles.chartContainer}>
-                {analysisData.emotions.map((emotion, index) => (
-                  <EmotionBar key={index} emotion={emotion} index={index} />
-                ))}
+                {isAnalyzing ? (
+                  <View style={styles.chartLoadingContainer}>
+                    <ActivityIndicator size="small" color="#4A9EFF" />
+                    <Text style={styles.chartLoadingText}>Analyzing emotions...</Text>
+                  </View>
+                ) : (
+                  <>
+                    {analysisData.emotions.map((emotion, index) => (
+                      <EmotionBar key={`${emotion.name}-${index}`} emotion={emotion} index={index} />
+                    ))}
+                  </>
+                )}
               </View>
 
               <View style={styles.patternsCard}>
@@ -561,11 +658,72 @@ REFLECTIVE_QUESTIONS:
               </View>
             </>
           ) : (
-            <View style={styles.emptyState}>
-              <Ionicons name="analytics-outline" size={80} color="#666666" />
-              <Text style={styles.emptyTitle}>No Insights Yet</Text>
-              <Text style={styles.emptyText}>{analysisData?.patterns}</Text>
-            </View>
+            <>
+              <Text style={styles.sectionTitle}>Your Emotional Landscape</Text>
+
+              {/* Time Period Selector for Chart (also shown in empty state) */}
+              <View style={styles.chartPeriodContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.chartPeriodButton,
+                    selectedChartPeriod === "7days" && styles.chartPeriodButtonActive,
+                  ]}
+                  onPress={() => handleChartPeriodChange("7days")}
+                  disabled={isAnalyzing}
+                >
+                  <Text
+                    style={[
+                      styles.chartPeriodText,
+                      selectedChartPeriod === "7days" && styles.chartPeriodTextActive,
+                    ]}
+                  >
+                    Last 7 Days
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.chartPeriodButton,
+                    selectedChartPeriod === "30days" && styles.chartPeriodButtonActive,
+                  ]}
+                  onPress={() => handleChartPeriodChange("30days")}
+                  disabled={isAnalyzing}
+                >
+                  <Text
+                    style={[
+                      styles.chartPeriodText,
+                      selectedChartPeriod === "30days" && styles.chartPeriodTextActive,
+                    ]}
+                  >
+                    Last 30 Days
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.chartPeriodButton,
+                    selectedChartPeriod === "all" && styles.chartPeriodButtonActive,
+                  ]}
+                  onPress={() => handleChartPeriodChange("all")}
+                  disabled={isAnalyzing}
+                >
+                  <Text
+                    style={[
+                      styles.chartPeriodText,
+                      selectedChartPeriod === "all" && styles.chartPeriodTextActive,
+                    ]}
+                  >
+                    All Time
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.emptyState}>
+                <Ionicons name="analytics-outline" size={80} color="#666666" />
+                <Text style={styles.emptyTitle}>No Insights Yet</Text>
+                <Text style={styles.emptyText}>{analysisData?.patterns}</Text>
+              </View>
+            </>
           )}
         </ScrollView>
       </Animated.View>
@@ -721,6 +879,11 @@ function EmotionBar({ emotion, index }: { emotion: Emotion; index: number }) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // Reset animations
+    widthAnim.setValue(0);
+    fadeAnim.setValue(0);
+
+    // Start animations
     Animated.parallel([
       Animated.timing(widthAnim, {
         toValue: emotion.percentage,
@@ -735,7 +898,7 @@ function EmotionBar({ emotion, index }: { emotion: Emotion; index: number }) {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [widthAnim, fadeAnim, emotion.percentage, index]);
+  }, [widthAnim, fadeAnim, emotion.percentage, emotion.name, index]);
 
   const animatedWidth = widthAnim.interpolate({
     inputRange: [0, 100],
@@ -793,13 +956,52 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "600",
     color: "#FFFFFF",
-    marginBottom: 24,
+    marginBottom: 16,
+  },
+  chartPeriodContainer: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 16,
+  },
+  chartPeriodButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "#2A2A2A",
+    borderWidth: 2,
+    borderColor: "#2A2A2A",
+    alignItems: "center",
+  },
+  chartPeriodButtonActive: {
+    backgroundColor: "rgba(74, 158, 255, 0.15)",
+    borderColor: "#4A9EFF",
+  },
+  chartPeriodText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#B0B0B0",
+  },
+  chartPeriodTextActive: {
+    color: "#4A9EFF",
   },
   chartContainer: {
     backgroundColor: "#2A2A2A",
     borderRadius: 16,
     padding: 20,
     marginBottom: 24,
+    minHeight: 100,
+  },
+  chartLoadingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 40,
+  },
+  chartLoadingText: {
+    marginLeft: 12,
+    fontSize: 14,
+    color: "#B0B0B0",
   },
   barContainer: {
     marginBottom: 20,
