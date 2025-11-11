@@ -32,6 +32,10 @@ interface ReportData {
   topEmotions: { emotion: string; emoji: string }[];
   peopleMentioned: string[];
   insightfulQuotes: string[];
+  cognitivePatterns: string;
+  thoughtBehaviorConnections: string;
+  awarenessInsights: string;
+  reflectiveQuestions: string[];
 }
 
 export default function InsightsScreen() {
@@ -212,6 +216,10 @@ You frequently reflect on family relationships and work-life balance. Positive m
           topEmotions: [],
           peopleMentioned: [],
           insightfulQuotes: [],
+          cognitivePatterns: "No entries available for analysis.",
+          thoughtBehaviorConnections: "",
+          awarenessInsights: "",
+          reflectiveQuestions: [],
         });
         setShowWeeklyReport(true);
         setIsGeneratingReport(false);
@@ -226,6 +234,10 @@ You frequently reflect on family relationships and work-life balance. Positive m
           topEmotions: [],
           peopleMentioned: [],
           insightfulQuotes: [],
+          cognitivePatterns: "No entries found for the selected time period.",
+          thoughtBehaviorConnections: "",
+          awarenessInsights: "",
+          reflectiveQuestions: [],
         });
         setShowWeeklyReport(true);
         setIsGeneratingReport(false);
@@ -234,12 +246,12 @@ You frequently reflect on family relationships and work-life balance. Positive m
 
       const journalText = filteredEntries.map((entry: any) => entry.fullText).join("\n\n");
 
-      const prompt = `You are an expert Gestalt therapist analyzing journal entries. Your task is to provide deep, personal insights that promote self-awareness.
+      const prompt = `You are an expert therapist trained in Cognitive Behavioral Therapy (CBT) and Gestalt therapy. Analyze these journal entries with deep therapeutic insight, focusing on cognitive patterns, emotional awareness, and the connections between thoughts, feelings, and behaviors.
 
 Journal entries:
 ${journalText}
 
-Generate a structured report in the following EXACT format:
+Generate a structured therapeutic report in the following EXACT format:
 
 TOP_EMOTIONS:
 - [Emotion1] [emoji]
@@ -254,34 +266,60 @@ PEOPLE_MENTIONED:
 - [Name3]
 
 INSIGHTFUL_QUOTES:
-- "[Direct quote from journal that captures a key feeling or moment]"
+- "[Direct quote from journal]"
 - "[Another meaningful quote]"
 - "[A third impactful quote]"
 
+COGNITIVE_PATTERNS:
+[2-3 sentences identifying cognitive distortions with gentle, non-judgmental language. Look for: all-or-nothing thinking, catastrophizing, overgeneralization, mental filtering, jumping to conclusions, emotional reasoning, should statements, labeling, personalization. Example: "I noticed a pattern of thinking in extremes when describing social interactions - situations are framed as either complete successes or total failures, which may create unnecessary emotional pressure."]
+
+THOUGHT_BEHAVIOR_CONNECTIONS:
+[2-3 sentences exploring how thoughts influence feelings and behaviors, and vice versa. Example: "There appears to be a cycle where thoughts about not being 'good enough' lead to feelings of anxiety, which then result in avoidance behaviors. When you do engage despite the anxiety, you notice feelings of accomplishment, suggesting the initial thoughts may not reflect reality."]
+
+AWARENESS_INSIGHTS:
+[2-3 sentences using Gestalt principles - focus on present moment awareness, unfinished business, or recurring unresolved feelings. Example: "I'm noticing recurring mentions of unresolved feelings toward your father that seem to linger in the background. When you speak of him, there's a sense of something left unsaid. Your awareness of bodily tension when thinking about this relationship suggests your body is holding onto something your mind hasn't fully processed."]
+
+REFLECTIVE_QUESTIONS:
+- [Open-ended question encouraging deeper exploration]
+- [Question about physical/somatic awareness]
+- [Question about patterns or connections]
+
 Requirements:
-- Each emotion MUST be followed by a relevant emoji (e.g., "Joy 😊", "Anxiety 😰", "Hope 🌟")
-- Identify actual people mentioned by name in the entries
-- Pull direct, word-for-word quotes from the journal that are insightful or emotionally significant
-- Keep quotes concise (1-2 sentences max)
-- Focus on self-awareness and patterns
+- Use warm, empathetic, non-judgmental language
+- Be specific and reference actual content from the entries
+- Focus on self-awareness and growth, not diagnosis
+- Each emotion MUST have a relevant emoji
+- Pull direct quotes word-for-word from the journal
 
 Example format:
 TOP_EMOTIONS:
-- Joy 😊
 - Anxiety 😰
-- Gratitude 🙏
-- Frustration 😤
 - Hope 🌟
+- Frustration 😤
+- Gratitude 🙏
+- Confusion 😕
 
 PEOPLE_MENTIONED:
 - Sarah
 - Mom
-- Jake
 
 INSIGHTFUL_QUOTES:
 - "I realized I've been avoiding difficult conversations because I fear conflict."
-- "Today I felt truly present with my family for the first time in weeks."
-- "My stress always peaks when I compare myself to others on social media."`;
+- "My stress always peaks when I compare myself to others on social media."
+
+COGNITIVE_PATTERNS:
+I noticed a pattern of catastrophizing when you think about work deadlines - the language suggests you anticipate the worst possible outcomes before they occur. There's also a tendency toward "should" statements about productivity, which may be creating internal pressure and guilt when rest is needed.
+
+THOUGHT_BEHAVIOR_CONNECTIONS:
+When you experience thoughts about not meeting expectations, you describe feeling physically drained and then withdrawing from social connections. Interestingly, on days when you challenge these thoughts or accomplish small tasks, you report feeling more energized and open to connection - suggesting the relationship between your thoughts and energy levels is bidirectional.
+
+AWARENESS_INSIGHTS:
+I'm noticing unfinished emotional business around your career transition that keeps surfacing. You mention feeling "stuck" but haven't fully explored what that sensation means in your body or what it's trying to tell you. Your present-moment awareness seems strongest during outdoor activities, while indoor work time feels dissociated from bodily experience.
+
+REFLECTIVE_QUESTIONS:
+- When you notice anxiety rising, what physical sensations accompany it in your body - where do you feel it most?
+- What might the recurring theme of "not being ready" be protecting you from, and what would readiness actually feel like?
+- If your frustration could speak, what do you imagine it would say it needs from you right now?`;
 
       const response = await fetch(`${NEWELL_API_URL}/v1/generate/text`, {
         method: "POST",
@@ -289,7 +327,7 @@ INSIGHTFUL_QUOTES:
         body: JSON.stringify({
           project_id: PROJECT_ID,
           prompt: prompt,
-          max_tokens: 800,
+          max_tokens: 1500,
           temperature: 0.7,
         }),
       });
@@ -308,6 +346,10 @@ INSIGHTFUL_QUOTES:
         topEmotions: [{ emotion: "Unable to generate", emoji: "❓" }],
         peopleMentioned: ["Error occurred"],
         insightfulQuotes: ["Please try again later."],
+        cognitivePatterns: "An error occurred while generating the report.",
+        thoughtBehaviorConnections: "",
+        awarenessInsights: "",
+        reflectiveQuestions: [],
       });
       setShowWeeklyReport(true);
     } finally {
@@ -320,6 +362,10 @@ INSIGHTFUL_QUOTES:
       topEmotions: [],
       peopleMentioned: [],
       insightfulQuotes: [],
+      cognitivePatterns: "",
+      thoughtBehaviorConnections: "",
+      awarenessInsights: "",
+      reflectiveQuestions: [],
     };
 
     try {
@@ -357,13 +403,43 @@ INSIGHTFUL_QUOTES:
       }
 
       // Parse quotes
-      const quotesMatch = text.match(/INSIGHTFUL_QUOTES:([\s\S]*?)$/);
+      const quotesMatch = text.match(/INSIGHTFUL_QUOTES:([\s\S]*?)COGNITIVE_PATTERNS:/);
       if (quotesMatch) {
         const quoteLines = quotesMatch[1].trim().split("\n");
         quoteLines.forEach((line) => {
           const match = line.match(/- "(.+?)"/);
           if (match) {
             report.insightfulQuotes.push(match[1].trim());
+          }
+        });
+      }
+
+      // Parse cognitive patterns
+      const cognitiveMatch = text.match(/COGNITIVE_PATTERNS:([\s\S]*?)THOUGHT_BEHAVIOR_CONNECTIONS:/);
+      if (cognitiveMatch) {
+        report.cognitivePatterns = cognitiveMatch[1].trim();
+      }
+
+      // Parse thought-behavior connections
+      const thoughtBehaviorMatch = text.match(/THOUGHT_BEHAVIOR_CONNECTIONS:([\s\S]*?)AWARENESS_INSIGHTS:/);
+      if (thoughtBehaviorMatch) {
+        report.thoughtBehaviorConnections = thoughtBehaviorMatch[1].trim();
+      }
+
+      // Parse awareness insights
+      const awarenessMatch = text.match(/AWARENESS_INSIGHTS:([\s\S]*?)REFLECTIVE_QUESTIONS:/);
+      if (awarenessMatch) {
+        report.awarenessInsights = awarenessMatch[1].trim();
+      }
+
+      // Parse reflective questions
+      const questionsMatch = text.match(/REFLECTIVE_QUESTIONS:([\s\S]*?)$/);
+      if (questionsMatch) {
+        const questionLines = questionsMatch[1].trim().split("\n");
+        questionLines.forEach((line) => {
+          const match = line.match(/- (.+)/);
+          if (match) {
+            report.reflectiveQuestions.push(match[1].trim());
           }
         });
       }
@@ -395,9 +471,9 @@ INSIGHTFUL_QUOTES:
           {analysisData && analysisData.emotions.length > 0 ? (
             <>
               <Text style={styles.sectionTitle}>Your Emotional Landscape</Text>
-              <View style={styles.bubblesContainer}>
+              <View style={styles.chartContainer}>
                 {analysisData.emotions.map((emotion, index) => (
-                  <EmotionBubble key={index} emotion={emotion} index={index} />
+                  <EmotionBar key={index} emotion={emotion} index={index} />
                 ))}
               </View>
 
@@ -574,6 +650,61 @@ INSIGHTFUL_QUOTES:
                     <Text style={styles.emptyReportText}>No quotes extracted</Text>
                   )}
                 </View>
+
+                {/* Cognitive Patterns (CBT) */}
+                {reportData.cognitivePatterns && (
+                  <View style={styles.reportSectionCard}>
+                    <View style={styles.reportCardHeader}>
+                      <Ionicons name="analytics" size={24} color="#9D50FF" />
+                      <Text style={styles.reportCardTitle}>Cognitive Patterns</Text>
+                    </View>
+                    <Text style={styles.therapeuticText}>{reportData.cognitivePatterns}</Text>
+                  </View>
+                )}
+
+                {/* Thought-Behavior Connections (CBT) */}
+                {reportData.thoughtBehaviorConnections && (
+                  <View style={styles.reportSectionCard}>
+                    <View style={styles.reportCardHeader}>
+                      <Ionicons name="git-network-outline" size={24} color="#50C878" />
+                      <Text style={styles.reportCardTitle}>Thought-Behavior Connections</Text>
+                    </View>
+                    <Text style={styles.therapeuticText}>
+                      {reportData.thoughtBehaviorConnections}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Awareness Insights (Gestalt) */}
+                {reportData.awarenessInsights && (
+                  <View style={styles.reportSectionCard}>
+                    <View style={styles.reportCardHeader}>
+                      <Ionicons name="eye" size={24} color="#FF6B9D" />
+                      <Text style={styles.reportCardTitle}>Present Awareness Insights</Text>
+                    </View>
+                    <Text style={styles.therapeuticText}>{reportData.awarenessInsights}</Text>
+                  </View>
+                )}
+
+                {/* Reflective Questions */}
+                {reportData.reflectiveQuestions.length > 0 && (
+                  <View style={styles.reportSectionCard}>
+                    <View style={styles.reportCardHeader}>
+                      <Ionicons name="help-circle" size={24} color="#4A9EFF" />
+                      <Text style={styles.reportCardTitle}>Questions for Reflection</Text>
+                    </View>
+                    <View style={styles.questionsList}>
+                      {reportData.reflectiveQuestions.map((question, index) => (
+                        <View key={index} style={styles.questionItem}>
+                          <View style={styles.questionBullet}>
+                            <Text style={styles.questionBulletText}>?</Text>
+                          </View>
+                          <Text style={styles.questionText}>{question}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
               </>
             ) : (
               <Text style={styles.emptyReportText}>No report data available</Text>
@@ -585,76 +716,50 @@ INSIGHTFUL_QUOTES:
   );
 }
 
-function EmotionBubble({ emotion, index }: { emotion: Emotion; index: number }) {
-  const scaleAnim = useRef(new Animated.Value(0)).current;
-  const floatAnim = useRef(new Animated.Value(0)).current;
-  const [isPressed, setIsPressed] = useState(false);
+function EmotionBar({ emotion, index }: { emotion: Emotion; index: number }) {
+  const widthAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      friction: 8,
-      tension: 40,
-      delay: index * 100,
-      useNativeDriver: true,
-    }).start();
-
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, {
-          toValue: 1,
-          duration: 2000 + index * 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnim, {
-          toValue: 0,
-          duration: 2000 + index * 200,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, [scaleAnim, floatAnim, index]);
-
-  const handlePress = () => {
-    setIsPressed(true);
-    Animated.sequence([
-      Animated.spring(scaleAnim, {
-        toValue: 1.2,
-        friction: 8,
-        useNativeDriver: true,
+    Animated.parallel([
+      Animated.timing(widthAnim, {
+        toValue: emotion.percentage,
+        duration: 800,
+        delay: index * 150,
+        useNativeDriver: false,
       }),
-      Animated.spring(scaleAnim, {
+      Animated.timing(fadeAnim, {
         toValue: 1,
-        friction: 8,
+        duration: 600,
+        delay: index * 150,
         useNativeDriver: true,
       }),
-    ]).start(() => setIsPressed(false));
-  };
+    ]).start();
+  }, [widthAnim, fadeAnim, emotion.percentage, index]);
 
-  const size = 60 + emotion.percentage * 0.8;
-  const translateY = floatAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -10],
+  const animatedWidth = widthAnim.interpolate({
+    inputRange: [0, 100],
+    outputRange: ["0%", "100%"],
   });
 
   return (
-    <TouchableOpacity activeOpacity={0.8} onPress={handlePress} disabled={isPressed}>
-      <Animated.View
-        style={[
-          styles.bubble,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: emotion.color,
-            transform: [{ scale: scaleAnim }, { translateY }],
-          },
-        ]}
-      >
-        <Text style={styles.bubblePercentage}>{emotion.percentage}%</Text>
-        <Text style={styles.bubbleName}>{emotion.name}</Text>
-      </Animated.View>
-    </TouchableOpacity>
+    <Animated.View style={[styles.barContainer, { opacity: fadeAnim }]}>
+      <View style={styles.barLabelContainer}>
+        <Text style={styles.barLabel}>{emotion.name}</Text>
+        <Text style={styles.barPercentage}>{emotion.percentage}%</Text>
+      </View>
+      <View style={styles.barBackground}>
+        <Animated.View
+          style={[
+            styles.barFill,
+            {
+              width: animatedWidth,
+              backgroundColor: emotion.color,
+            },
+          ]}
+        />
+      </View>
+    </Animated.View>
   );
 }
 
@@ -690,30 +795,43 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     marginBottom: 24,
   },
-  bubblesContainer: {
+  chartContainer: {
+    backgroundColor: "#2A2A2A",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+  },
+  barContainer: {
+    marginBottom: 20,
+  },
+  barLabelContainer: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
+    justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 20,
-    minHeight: 250,
+    marginBottom: 8,
   },
-  bubble: {
-    justifyContent: "center",
-    alignItems: "center",
-    margin: 8,
-    opacity: 0.9,
-  },
-  bubblePercentage: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  bubbleName: {
-    fontSize: 12,
+  barLabel: {
+    fontSize: 16,
     fontWeight: "600",
     color: "#FFFFFF",
-    marginTop: 4,
+    flex: 1,
+  },
+  barPercentage: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginLeft: 12,
+  },
+  barBackground: {
+    height: 32,
+    backgroundColor: "#1E1E1E",
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 8,
+    justifyContent: "center",
   },
   patternsCard: {
     backgroundColor: "#2A2A2A",
@@ -935,5 +1053,38 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#E0E0E0",
     lineHeight: 26,
+  },
+  therapeuticText: {
+    fontSize: 15,
+    color: "#E0E0E0",
+    lineHeight: 24,
+  },
+  questionsList: {
+    gap: 16,
+  },
+  questionItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  questionBullet: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#4A9EFF",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+    marginTop: 2,
+  },
+  questionBulletText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  questionText: {
+    flex: 1,
+    fontSize: 15,
+    color: "#E0E0E0",
+    lineHeight: 22,
   },
 });
